@@ -96,6 +96,7 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:20px}
 <div class="modal" id="subModal"><div class="dialog"><h3 id="subTitle">Elige cuenta</h3><p class="sub" id="subDesc"></p><div id="subList" style="display:grid;gap:8px"></div><button class="btn" id="addSubFromModal" style="width:100%;margin-top:12px" onclick="addSubcuenta(currentMainTable)">(+) Agregar subcuenta</button><button class="btn" style="width:100%;margin-top:8px" onclick="openCloseWholeTable(currentMainTable)">🔒 Cerrar toda la mesa</button><div class="dialog-actions"><button class="btn secondary" onclick="closeSubChooser()">Cancelar</button></div></div></div>
 <div class="modal" id="reservarModal"><div class="dialog"><h3>🔒 Reservar / Bloquear mesas</h3><p class="sub">Ej: Cumpleaños. Elige 1 o más mesas libres. Se bloquearán y se creará una mesa Reservada con el nombre que escribas.</p><label>Nombre de la reserva (ej: Carlos / Cumpleaños Carlos)</label><input id="reservaNombre" placeholder="Ej: Carlos"><label>Motivo / Evento (opcional)</label><input id="reservaMotivo" placeholder="Ej: Cumpleaños"><label>Mesas a bloquear (solo libres)</label><div id="reservaMesas" class="checkGrid"></div><p class="sub">Se creará 1 subcuenta con el nombre de la reserva. Luego agregas invitados con (+).</p><div class="dialog-actions"><button class="btn secondary" onclick="closeReservarModal()">Cancelar</button><button class="btn orange" onclick="crearReserva()">🔒 Crear Reserva</button></div></div></div>
 <div class="modal" id="invitadoModal"><div class="dialog"><h3>➕ Agregar invitado</h3><p class="sub" id="invitadoSub"></p><label>Nombre del invitado</label><input id="invitadoNombre" placeholder="Ej: Malva (puedes dejar vacío = Invitado)"><div class="dialog-actions"><button class="btn secondary" onclick="closeInvitadoModal()">Cancelar</button><button class="btn green" onclick="confirmAgregarInvitado()">➕ Agregar</button></div></div></div>
+<div class="modal" id="claveModal"><div class="dialog"><h3>🔑 Cambiar clave</h3><p class="sub" id="claveSub"></p><label>Clave nueva</label><input id="claveNueva" type="password" autocomplete="new-password"><label>Repetir clave</label><input id="claveRepetir" type="password" autocomplete="new-password"><div class="dialog-actions"><button class="btn secondary" onclick="closeClaveModal()">Cancelar</button><button class="btn green" onclick="guardarClave()">💾 Guardar</button></div></div></div>
 <div class="modal" id="mixModal"><div class="dialog"><h3 id="mixTitle">Elige tu bebida</h3><p class="sub" id="mixSub"></p><label>¿Con qué lo acompañas?</label><div class="mixOpt" id="mixOpts"></div><div id="mixPriceBox" class="tipBox" style="margin-top:12px"></div><div class="dialog-actions"><button class="btn secondary" onclick="closeMixModal()">Cancelar</button><button class="btn green" onclick="confirmMix()">✅ Agregar a la comanda</button></div></div></div>
 </div>
 <script>
@@ -171,7 +172,22 @@ function crearUsuario(){
   if(USERS.find(x=>x.u===u)){alert('Ese usuario ya existe');return;}
   USERS.push({u,p,rol,nombre:u}); localStorage.setItem('ce_users',JSON.stringify(USERS)); $('newUser').value=''; $('newPass').value=''; renderAdminUsers(); alert('Usuario creado: '+u+' ('+rol+')');
 }
-function renderAdminUsers(){if(!currentUser) return; $('listaUsuarios').innerHTML=USERS.map((u,i)=>`<div class="sales-row"><div><b>${u.nombre}</b><small>${u.u} · ${u.rol}</small></div>${u.u!=='Solrak'?`<button class="btn danger small" onclick="delUser(${i})">Eliminar</button>`:''}</div>`).join('');}
+function renderAdminUsers(){if(!currentUser) return; $('listaUsuarios').innerHTML=USERS.map((u,i)=>`<div class="sales-row"><div><b>${u.nombre}</b><small>${u.u} · ${u.rol}</small></div><div style="display:flex;gap:6px;align-items:center">${currentUser.rol==='superadmin'?`<button class="btn secondary small" onclick="openClaveModal(${i})">🔑 Cambiar clave</button>`:''}${u.u!=='Solrak'?`<button class="btn danger small" onclick="delUser(${i})">Eliminar</button>`:''}</div></div>`).join('');}
+/* Cambio de clave: solo superadmin */
+let claveIdx=null;
+function openClaveModal(i){if(!currentUser||currentUser.rol!=='superadmin'||!USERS[i]) return; claveIdx=i; $('claveSub').textContent=USERS[i].nombre+' ('+USERS[i].u+')'; $('claveNueva').value=''; $('claveRepetir').value=''; $('claveModal').classList.add('show');}
+function closeClaveModal(){$('claveModal').classList.remove('show'); claveIdx=null;}
+function guardarClave(){
+  if(!currentUser||currentUser.rol!=='superadmin'){alert('Solo el dueño puede cambiar claves');return;}
+  let f=USERS[claveIdx]; if(!f) return;
+  let p=$('claveNueva').value.trim();
+  if(!p){alert('Escribe la clave nueva');return;}
+  if(p!==$('claveRepetir').value.trim()){alert('Las claves no coinciden');return;}
+  if(f.u==='Solrak'&&p.length<6){alert('La clave del dueño debe tener al menos 6 caracteres');return;}
+  f.p=p; localStorage.setItem('ce_users',JSON.stringify(USERS));
+  if(f.u===currentUser.u){currentUser=f; localStorage.setItem('ce_session',JSON.stringify(f));}
+  closeClaveModal(); alert('✅ Clave actualizada: '+f.u);
+}
 function delUser(i){if(USERS[i].u==='Solrak'){alert('No se puede eliminar a Solrak');return;} if(confirm('¿Eliminar '+USERS[i].u+'?')){USERS.splice(i,1); localStorage.setItem('ce_users',JSON.stringify(USERS)); renderAdminUsers();}}
 function showAdminTab(t){['prod','promo','user'].forEach(x=>{ $('admin-'+x).style.display=x===t?'block':'none'; $('tabBtn'+(x==='prod'?'Prod':x==='promo'?'Promo':'User')).className=x===t?'btn active':'btn secondary'; }); if(t==='prod') renderAdminProds(); if(t==='promo') renderAdminPromos(); if(t==='user') renderAdminUsers();}
 function renderAdmin(){llenarSelectCats(); renderAdminProds(); renderAdminPromos(); renderAdminUsers();}
@@ -270,7 +286,7 @@ function openReservaChooser(rid){let r=getReserva(rid); if(!r) return; currentMa
 let invitadoPara=null;
 function openInvitadoModal(rid){invitadoPara=rid; $('invitadoNombre').value=''; $('invitadoSub').textContent='Reserva: '+(getReserva(rid)?getReserva(rid).nombre:'')+' · Vas en '+(getReserva(rid)?getReserva(rid).subs.length:0)+'/25'; $('invitadoModal').classList.add('show'); setTimeout(()=>$('invitadoNombre').focus(),100)}
 function closeInvitadoModal(){$('invitadoModal').classList.remove('show'); invitadoPara=null}
-function confirmAgregarInvitado(){let rid=invitadoPara; if(!rid) return; let r=getReserva(rid); if(!r) return; if(r.subs.length>=25){alert('Máximo 25 invitados');return} let nombre=$('invitadoNombre').value.trim()||('Invitado '+(r.subs.length+1)); let n=r.subs.length+1; let sid=rid+'-'+n; r.subs.push({id:sid,nombre}); data.orders[sid]={items:[],notes:'',num:null,tipMode:'10',tipCustom:0,guest:nombre,reserva:rid}; saveReservas(); localStorage.setItem('ce_bar_data',JSON.stringify(data)); closeInvitadoModal(); renderDashboard(); if($('subModal').classList.contains('show')) openReservaChooser(rid); else {currentTable=sid; currentMainTable=rid; openOrder(sid)} alert('✅ Invitado agregado: '+nombre)}
+function confirmAgregarInvitado(){let rid=invitadoPara; if(!rid) return; let r=getReserva(rid); if(!r) return; if(r.subs.length>=25){alert('Máximo 25 invitados');return} let n=nextSubNumber(rid); if(n===null) return; let nombre=$('invitadoNombre').value.trim()||('Invitado '+n); let sid=rid+'-'+n; r.subs.push({id:sid,nombre}); data.orders[sid]={items:[],notes:'',num:null,tipMode:'10',tipCustom:0,guest:nombre,reserva:rid}; saveReservas(); localStorage.setItem('ce_bar_data',JSON.stringify(data)); closeInvitadoModal(); renderDashboard(); if($('subModal').classList.contains('show')) openReservaChooser(rid); else {currentTable=sid; currentMainTable=rid; openOrder(sid)} alert('✅ Invitado agregado: '+nombre)}
 function mainOf(s){if(isReservaId(s)) return s; if(typeof s==='string'&&s.indexOf('R')===0) return s.split('-')[0]; return s.split('-')[0]}
 let subLists=JSON.parse(localStorage.getItem('ce_sublists')||'null')||{};
 tables.forEach(t=>{if(!Array.isArray(subLists[t])) subLists[t]=[t]});
